@@ -178,11 +178,27 @@ await test('Scoop - capture of a non-web resource.', async (t) => {
    */
   const server = await app.listen(PORT, () => console.log(`Test webserver started on port ${PORT}`))
   app.get('/redirect', (req, res) => res.redirect(parseInt(req.query.statusCode), req.query.path))
+  // Refuses HEAD, as some CDNs do for non-browser clients, but serves the PDF to GET.
+  app.head('/head-refused.pdf', (req, res) => res.status(403).type('text/html').send('Forbidden'))
+  app.get('/head-refused.pdf', (req, res) => res.sendFile(`${FIXTURES_PATH}test.pdf`))
   app.get('/:path', (req, res) => res.sendFile(FIXTURES_PATH + req.params.path))
 
   /*
    * TESTS
    */
+  await t.test('targetUrlContentType is the captured content type when the server refuses HEAD requests', async (_t) => {
+    const capture = await Scoop.capture(`${URL}/head-refused.pdf`, options)
+    const summary = await capture.summary()
+    assert.equal(summary.targetUrlIsWebPage, true)
+    assert.equal(summary.targetUrlContentType, 'application/pdf')
+  })
+
+  await t.test('targetUrlContentType follows redirects when the server refuses HEAD requests', async (_t) => {
+    const capture = await Scoop.capture(`${URL}/redirect?statusCode=302&path=head-refused.pdf`, options)
+    const summary = await capture.summary()
+    assert.equal(summary.targetUrlContentType, 'application/pdf')
+  })
+
   await t.test('Scoop captures the body of the PDF document', async (_t) => {
     const { exchanges: [html] } = await Scoop.capture(`${URL}/test.pdf`, options)
     assert.deepEqual(html.response.body, testPdfFixture)
