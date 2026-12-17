@@ -601,6 +601,57 @@ export class Scoop {
     }
 
     await this.teardown()
+    this.#setTargetUrlContentTypeFromExchanges()
+  }
+
+  /**
+   * Sets `this.targetUrlContentType` from the response recorded for the target URL following redirects.
+   *
+   * The HEAD request made before capture determines how the target URL is captured, but some servers refuse it (for
+   * example CDNs blocking non-browser user agents). In that case, `targetUrlContentType` may retain its default even if the
+   * URL serves a PDF. This method uses the responses recorded during capture to determine the actual content type served.
+   *
+   * Changes `this.targetUrlContentType` only if the first response recorded for the target URL (after following
+   * redirects) is a 2xx with a content type that differs from the current value.
+   *
+   * @returns {void}
+   * @private
+   */
+  #setTargetUrlContentTypeFromExchanges () {
+    try {
+      const normalize = (url) => {
+        const parsed = new URL(url)
+        parsed.hash = ''
+        return parsed.href
+      }
+
+      let url = normalize(this.url)
+
+      for (let redirectCount = 0; redirectCount <= 20; redirectCount++) {
+        const response = this.exchanges.find(exchange => exchange.response && normalize(exchange.url) === url)?.response
+        if (!response) return
+
+        const status = parseInt(response.startLine.split(' ')[1])
+        const redirectLocation = response.headers.get('location')
+
+        if (status >= 300 && status < 400 && redirectLocation) {
+          url = normalize(new URL(redirectLocation, url).href)
+          continue
+        }
+
+        const contentType = response.headers.get('content-type')
+
+        if (status >= 200 && status < 300 && contentType && contentType !== this.targetUrlContentType) {
+          this.log.info(`Content type of the target url as captured: ${contentType} (pre-capture detection: ${this.targetUrlContentType})`)
+          this.targetUrlContentType = contentType
+        }
+
+        return
+      }
+    } catch (err) {
+      this.log.warn('Could not determine the content type of the target url from captured exchanges')
+      this.log.trace(err)
+    }
   }
 
   /**
