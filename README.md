@@ -334,6 +334,12 @@ try {
 
 > 🚧 Under construction
 
+### How can I run Scoop from a read-only installation?
+
+Set `TMPDIR` to the absolute path of a writable directory before starting Scoop. For example, mount a writable volume at `/work/scratch` and run `TMPDIR=/work/scratch scoop "https://lil.law.harvard.edu"`. Each capture gets its own directory under that path.
+
+Scoop reads `TMPDIR` when the module loads. If the value is missing, empty, or relative, Scoop keeps using `tmp/` inside the package.
+
 ### What does "browser-based" capture mean? Is it using _my_ browser?
 
 Browser-based capture means that Scoop uses a browser - [Chromium](https://www.chromium.org/Home/) - to visit the web page to capture and collect resources. 

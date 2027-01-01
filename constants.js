@@ -1,5 +1,5 @@
 import fs from 'fs/promises'
-import { dirname, join, sep } from 'path'
+import { dirname, isAbsolute, join, sep } from 'path'
 import { fileURLToPath } from 'url'
 
 import chalk from 'chalk'
@@ -61,9 +61,12 @@ export const EXECUTABLES_PATH = join(BASE_PATH, 'executables', sep)
 export const TEMPLATES_PATH = join(ASSETS_PATH, 'templates', sep)
 
 /**
- * Path to the temporary folder.
+ * Root for capture directories. An explicit absolute TMPDIR lets a
+ * read-only installation keep its scratch files outside the package.
  */
-export const TMP_PATH = join(BASE_PATH, 'tmp', sep)
+export const TMP_PATH = isAbsolute(process.env.TMPDIR || '')
+  ? join(process.env.TMPDIR, sep)
+  : join(BASE_PATH, 'tmp', sep)
 
 /**
  * Location of the testing fixtures folder.
